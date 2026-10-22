@@ -1,0 +1,14 @@
+---
+# Allow first, enforce last: the only denials in audit.log in permissive
+# mode were nginx connecting to the containers (127.0.0.1:8080 and :8088).
+- name: Allow nginx to proxy to the containers
+  ansible.posix.seboolean:
+    name: httpd_can_network_connect
+    state: true
+    persistent: true
+
+# Going from permissive to enforcing works at once, without a reboot
+- name: Set SELinux to enforcing
+  ansible.posix.selinux:
+    policy: targeted
+    state: enforcing

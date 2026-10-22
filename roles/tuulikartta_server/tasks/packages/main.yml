@@ -5,11 +5,12 @@
     file: packages.yml
     name: packages
 
-# - name: Run dnf update to ensure all packages are up to date
-#   ansible.builtin.dnf:
-#     name: "*"
-#     state: latest
-#     update_cache: true
+# Does not reboot. A new kernel or glibc takes effect only after a manual reboot.
+- name: Run dnf update to ensure all packages are up to date
+  ansible.builtin.dnf:
+    name: "*"
+    state: latest
+    update_cache: true
 
 - name: Install EPEL repository
   ansible.builtin.dnf:
@@ -23,3 +24,25 @@
     update_cache: true
   with_items: "{{ packages.packages }}"
   
+
+# Daily automatic updates. CentOS Stream publishes no security advisories,
+# so a "security" upgrade_type would install nothing: install all updates.
+# Updates to docker-ce restart docker and with it the containers.
+- name: Install dnf-automatic
+  ansible.builtin.dnf:
+    name: dnf-automatic
+    state: present
+
+- name: Never reboot after automatic updates
+  ansible.builtin.lineinfile:
+    path: /etc/dnf/automatic.conf
+    regexp: '^reboot\s*='
+    line: reboot = never
+    insertafter: '^\[commands\]'
+
+# The install timer applies updates whatever apply_updates says in automatic.conf
+- name: Enable automatic update timer
+  ansible.builtin.systemd:
+    name: dnf-automatic-install.timer
+    state: started
+    enabled: true

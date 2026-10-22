@@ -41,11 +41,12 @@
     state: started
   # systemctl enable --now docker
 
+# append: false also removes groups that are no longer listed (e.g. wheel)
 - name: Add users to docker group (optional)
   ansible.builtin.user:
     name: "{{ item.username }}"
-    groups: docker
-    append: true
+    groups: "{{ (item.secondary_groups | split(',') | select | list) + ['docker'] }}"
+    append: false
   with_items: "{{ production_users.users }}"
 
 # Fix Not supported URL scheme http+docker

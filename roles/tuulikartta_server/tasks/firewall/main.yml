@@ -1,0 +1,62 @@
+---
+# Host firewall. Public interface: SSH only. Port 80 is open only to the
+# Hetzner private network, where the load balancer reaches nginx.
+# Docker published ports bind to 127.0.0.1, so they need no rules here.
+
+- name: Install firewalld
+  ansible.builtin.dnf:
+    name: firewalld
+    state: present
+
+- name: Enable and start firewalld
+  ansible.builtin.systemd:
+    name: firewalld
+    state: started
+    enabled: true
+  register: firewalld_service
+  # Docker adds its own firewalld zone only when it starts after firewalld
+  notify: Restart docker
+
+- name: Allow SSH from anywhere
+  ansible.posix.firewalld:
+    zone: public
+    service: ssh
+    permanent: true
+    immediate: true
+    state: enabled
+
+- name: Remove unused services from the public zone
+  ansible.posix.firewalld:
+    zone: public
+    service: cockpit
+    permanent: true
+    immediate: true
+    state: disabled
+
+- name: Create zone for the load balancer network
+  ansible.posix.firewalld:
+    zone: loadbalancer
+    permanent: true
+    state: present
+  register: firewall_lb_zone
+
+# A new zone is usable only after a reload
+- name: Reload firewalld
+  ansible.builtin.command: firewall-cmd --reload
+  when: firewall_lb_zone.changed
+
+- name: Route traffic from the private network to the load balancer zone
+  ansible.posix.firewalld:
+    zone: loadbalancer
+    source: "{{ firewall_private_network }}"
+    permanent: true
+    immediate: true
+    state: enabled
+
+- name: Allow HTTP from the load balancer network
+  ansible.posix.firewalld:
+    zone: loadbalancer
+    service: http
+    permanent: true
+    immediate: true
+    state: enabled

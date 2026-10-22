@@ -13,6 +13,15 @@
 - name: Docker operations
   include_tasks: docker/main.yml
 
+- name: SSH server settings
+  include_tasks: ssh/main.yml
+
+- name: Firewall setup
+  include_tasks: firewall/main.yml
+
+- name: Fail2ban setup
+  include_tasks: fail2ban/main.yml
+
 - name: Nginx setup
   include_tasks: nginx/main.yml
 
@@ -21,6 +30,12 @@
 
 - name: System settings
   include_tasks: system/main.yml
+
+- name: SELinux setup
+  include_tasks: selinux/main.yml
+
+- name: Reboot reminder
+  include_tasks: reboot/main.yml
 ## TODO remove as deprecated - SSL is now handled by Hetzner
 # - name: Install certbot
 #   include_tasks: certbot/main.yml

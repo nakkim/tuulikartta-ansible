@@ -1,0 +1,42 @@
+---
+# Bans IPs with repeated failed SSH logins. Bans are firewalld rich rules
+# (fail2ban-firewalld), so the firewall must be set up first.
+# Not the "fail2ban" meta package: it also installs sendmail.
+- name: Install fail2ban
+  ansible.builtin.dnf:
+    name:
+      - fail2ban-server
+      - fail2ban-firewalld
+      - fail2ban-systemd
+      - fail2ban-selinux
+    state: present
+
+- name: Deploy and validate fail2ban sshd jail
+  block:
+    - name: Deploy fail2ban sshd jail
+      ansible.builtin.copy:
+        src: fail2ban-sshd.local
+        dest: /etc/fail2ban/jail.d/sshd.local
+        mode: '0644'
+      register: fail2ban_jail
+      notify: Restart fail2ban
+
+    - name: Validate fail2ban config
+      ansible.builtin.command: fail2ban-client --test
+      changed_when: false
+      when: fail2ban_jail.changed
+  rescue:
+    - name: Remove invalid fail2ban sshd jail
+      ansible.builtin.file:
+        path: /etc/fail2ban/jail.d/sshd.local
+        state: absent
+
+    - name: Fail after removing fail2ban sshd jail
+      ansible.builtin.fail:
+        msg: "New fail2ban jail was invalid and has been removed, see fail2ban-client --test output above"
+
+- name: Enable and start fail2ban
+  ansible.builtin.systemd:
+    name: fail2ban
+    state: started
+    enabled: true

@@ -9,12 +9,12 @@
 #   include_vars:
 #     file: certbot.yml
 
+# Pulled by digest, the tag is ignored by docker but kept for readability
 - name: Pull tuulikartta-processor docker image
-  community.docker.docker_image:
-    name: "{{ docker_images.tuulikartta_processor.image }}"
-    tag: "{{ docker_images.tuulikartta_processor.tag }}"
-    source: pull
-    force_source: yes
+  ansible.builtin.command: >-
+    docker pull {{ docker_images.tuulikartta_processor.image }}:{{ docker_images.tuulikartta_processor.tag }}@{{ docker_images.tuulikartta_processor.digest }}
+  register: processor_pull
+  changed_when: "'Image is up to date' not in processor_pull.stdout"
 
 # Shared network so containers reach each other by name (e.g. postgres:5432)
 - name: Create tuulikartta docker network

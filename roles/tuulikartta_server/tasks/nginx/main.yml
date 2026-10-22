@@ -1,4 +1,18 @@
 ---
+# nginx can start before the private network interface has its IP.
+# Allow binding to an address that is not yet assigned.
+- name: Allow nginx to bind to the private IP before it is up
+  ansible.builtin.copy:
+    content: "net.ipv4.ip_nonlocal_bind = 1\n"
+    dest: /etc/sysctl.d/90-nginx-nonlocal-bind.conf
+    mode: '0644'
+  register: nonlocal_bind
+  when: nginx_listen_address | length > 0
+
+- name: Apply sysctl settings
+  ansible.builtin.command: sysctl -p /etc/sysctl.d/90-nginx-nonlocal-bind.conf
+  when: nonlocal_bind.changed
+
 # Replaces the old certbot bootstrap config in the same file
 - name: Deploy and validate nginx site config
   block:
@@ -10,10 +24,20 @@
         backup: true
       register: nginx_site
 
+    # The stock server block in nginx.conf listens on all addresses.
+    # Remove it so that port 80 is only open where the site config says.
+    - name: Remove default server block from nginx.conf
+      ansible.builtin.replace:
+        path: /etc/nginx/nginx.conf
+        regexp: '\n    server \{\n        listen       80;\n(.*\n)*?    \}\n'
+        replace: '\n'
+        backup: true
+      register: nginx_main_conf
+
     - name: Validate nginx config
       ansible.builtin.command: nginx -t
       changed_when: false
-      when: nginx_site.changed
+      when: nginx_site.changed or nginx_main_conf.changed
   rescue:
     - name: Restore previous nginx site config
       ansible.builtin.copy:
@@ -21,6 +45,13 @@
         dest: /etc/nginx/conf.d/tuulikartta.conf
         remote_src: true
       when: nginx_site.backup_file is defined
+
+    - name: Restore previous nginx.conf
+      ansible.builtin.copy:
+        src: "{{ nginx_main_conf.backup_file }}"
+        dest: /etc/nginx/nginx.conf
+        remote_src: true
+      when: nginx_main_conf.backup_file is defined
 
     - name: Fail after restoring nginx config
       ansible.builtin.fail:
@@ -36,4 +67,4 @@
   ansible.builtin.systemd:
     name: nginx
     state: reloaded
-  when: nginx_site.changed
+  when: nginx_site.changed or nginx_main_conf.changed

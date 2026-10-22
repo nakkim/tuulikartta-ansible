@@ -1,7 +1,11 @@
 ---
+# The cron job runs this image every minute, so pin it by digest. A re-pushed
+# tag then cannot change what runs. Update the digest together with the tag:
+#   docker buildx imagetools inspect docker.io/nakkim/tuulikartta-processor:<tag>
 tuulikartta_processor:
   image: "docker.io/nakkim/tuulikartta-processor"
   tag: "v1.0.1"
+  digest: "sha256:2e03e13cc77b375876bf40406edc8a43dac20a97f4b8e7927539c148c92a2047"
 
 tuulikartta_server:
   image: "ghcr.io/nakkim/tuulikartta.info"

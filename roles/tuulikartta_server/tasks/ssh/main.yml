@@ -1,0 +1,26 @@
+---
+# SSH stays open to everyone, but only key login is allowed
+- name: Deploy and validate sshd settings
+  block:
+    - name: Deploy sshd settings
+      ansible.builtin.copy:
+        src: sshd-tuulikartta.conf
+        dest: /etc/ssh/sshd_config.d/10-tuulikartta.conf
+        mode: '0600'
+      register: sshd_conf
+      notify: Reload sshd
+
+    - name: Validate sshd config
+      ansible.builtin.command: sshd -t
+      changed_when: false
+      when: sshd_conf.changed
+  rescue:
+    # A broken sshd config would block new SSH logins, so remove it
+    - name: Remove invalid sshd settings
+      ansible.builtin.file:
+        path: /etc/ssh/sshd_config.d/10-tuulikartta.conf
+        state: absent
+
+    - name: Fail after removing sshd settings
+      ansible.builtin.fail:
+        msg: "New sshd settings were invalid and have been removed, see sshd -t output above"

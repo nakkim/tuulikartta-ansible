@@ -19,6 +19,18 @@
     #   ansible.builtin.include_role:
     #     name: tuulikartta_geoserver
 
+    # Left over from the geoserver role. Data in /opt/tuulikartta-geoserver and
+    # the postgres database are kept, so the role can be enabled again later.
+    - name: Remove disabled geoserver containers
+      community.docker.docker_container:
+        name: "{{ item }}"
+        state: absent
+      loop:
+        - geoserver
+        - geoserver-proxy
+        - radar-poller
+        - geoserver-init
+
 # Runs last on every server: remove images no container uses (docker image prune -a).
 # Stopped containers keep their images, e.g. the tuulikartta-processor cron container.
 - hosts: tuulikartta_servers

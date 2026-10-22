@@ -2,9 +2,19 @@
 # TLS and HTTP -> HTTPS redirect are handled by the Hetzner load balancer,
 # which forwards plain HTTP to this server on port 80.
 server {
+{% if nginx_listen_address %}
+    # Only reachable from the load balancer over the private network
+    listen {{ nginx_listen_address }}:80;
+{% else %}
     listen 80;
     listen [::]:80;
+{% endif %}
     server_name {{ nginx_server_names | join(' ') }};
+
+    server_tokens off;
+
+    # Browsers only see HTTPS (the load balancer), so HSTS is safe to send here
+    add_header Strict-Transport-Security "{{ nginx_hsts }}" always;
 
     # Real client IP from the load balancer's X-Forwarded-For
 {% for proxy in nginx_trusted_proxies %}

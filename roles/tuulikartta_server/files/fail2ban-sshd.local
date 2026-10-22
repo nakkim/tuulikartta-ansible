@@ -1,0 +1,15 @@
+# Managed by Ansible. Do not edit on the server.
+[sshd]
+enabled = true
+# CentOS logs sshd to the journal
+backend = systemd
+# Password login is off, so every failed login is a bot or a wrong key.
+# Aggressive mode also matches clients that disconnect before authenticating.
+mode = aggressive
+maxretry = 5
+findtime = 10m
+bantime = 1h
+# Repeat offenders get longer bans, up to one week
+bantime.increment = true
+bantime.maxtime = 1w
+ignoreip = 127.0.0.1/8 ::1

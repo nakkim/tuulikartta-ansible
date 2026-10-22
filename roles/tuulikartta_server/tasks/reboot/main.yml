@@ -1,0 +1,17 @@
+---
+# The role never reboots. Show which updated core packages (kernel, glibc,
+# systemd...) take effect only after a manual reboot.
+# Exit code 1 means a reboot is needed, 0 means not.
+- name: Check for updates waiting for a reboot
+  ansible.builtin.command: dnf needs-restarting -r
+  register: needs_reboot
+  changed_when: false
+  failed_when: needs_reboot.rc not in [0, 1]
+
+- name: Remind about pending reboot
+  ansible.builtin.debug:
+    msg: >-
+      {{ needs_reboot.stdout_lines | select('match', '^\s+\* ') | list | length }}
+      packages are waiting for a reboot:
+      {{ needs_reboot.stdout_lines | select('match', '^\s+\* ') | map('regex_replace', '^\s+\* ', '') | join(', ') }}
+  when: needs_reboot.rc == 1
