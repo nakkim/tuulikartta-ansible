@@ -1,5 +1,4 @@
 ---
-
 - hosts: tuulikartta_servers
   gather_facts: true
   serial: 1
@@ -15,9 +14,10 @@
         name: tuulikartta_server
         tasks_from: postgres/main.yml
 
-    - name: Install geoserver
-      ansible.builtin.include_role:
-        name: tuulikartta_geoserver
+    # TODO: self hosted geoserver is disabled for now
+    # - name: Install geoserver
+    #   ansible.builtin.include_role:
+    #     name: tuulikartta_geoserver
 
 # Runs last on every server: remove images no container uses (docker image prune -a).
 # Stopped containers keep their images, e.g. the tuulikartta-processor cron container.
