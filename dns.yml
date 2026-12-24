@@ -27,6 +27,8 @@
       - { name: www, type: A, value: "{{ dns_load_balancer_ipv4 }}" }
       - { name: "@", type: AAAA, value: "{{ dns_load_balancer_ipv6 }}" }
       - { name: www, type: AAAA, value: "{{ dns_load_balancer_ipv6 }}" }
+      # Direct name for a single server (bypasses the load balancer)
+      # - { name: "1", type: A, value: 89.167.18.197 }
   tasks:
     - name: Check that the API token is set
       ansible.builtin.assert:
