@@ -150,6 +150,24 @@ ansible-playbook --ask-vault-pass dns.yml
 
 The records and addresses are in the `vars` of `dns.yml`. Each record set (name + type) is replaced as a whole. Record sets not listed there (NS, SOA) are not touched.
 
+## Load Balancer Targets
+
+`load-balancer.yml` adds a label selector target to the Hetzner load balancer: every server with the label `tuulikartta-ansible` receives traffic, over the private network. It uses the same `hcloud_token` as `dns.yml`. Set `load_balancer_name` in the playbook to the name shown in Hetzner Console, then run it once:
+
+```bash
+ansible-playbook --ask-vault-pass --check load-balancer.yml
+ansible-playbook --ask-vault-pass load-balancer.yml
+```
+
+To add a server:
+
+1. Attach it to the private network in Hetzner Console.
+2. Add it to `inventories/production/hosts.yml` with `nginx_listen_address` set to its private IP.
+3. Run `tuulikartta-server.yml`, then `notifications.yml` (a new server has an empty database).
+4. Set the label last, so the load balancer sends no traffic to a server that is not ready: `hcloud server add-label <server> tuulikartta-ansible=` (or in Hetzner Console).
+
+To take a server out, remove the label: `hcloud server remove-label <server> tuulikartta-ansible`.
+
 ## Files Structure
 
 ```
@@ -158,6 +176,7 @@ The records and addresses are in the `vars` of `dns.yml`. Each record set (name 
 ├── tuulikartta-server.yml              # playbook: role and postgres on all servers
 ├── notifications.yml                   # playbook: insert or remove notification rows
 ├── dns.yml                             # playbook: DNS records in Hetzner DNS
+├── load-balancer.yml                   # playbook: load balancer targets by server label
 ├── notification-data/
 │   └── data.yml                     # example notification rows
 ├── group_vars/

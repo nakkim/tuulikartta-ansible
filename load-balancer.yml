@@ -1,0 +1,41 @@
+---
+# Make the Hetzner load balancer target every server that has a label.
+# Runs on the control machine and calls the Hetzner Cloud API. No server is touched.
+#
+# Needs the hetzner.hcloud collection and hcloud_token (see dns.yml).
+#
+# Show what would change, then apply:
+#   ansible-playbook load-balancer.yml --ask-vault-pass --check
+#   ansible-playbook load-balancer.yml --ask-vault-pass
+#
+# Run it once. After that, a server joins the load balancer when it gets the
+# label, and leaves when the label is removed:
+#   hcloud server add-label <server> tuulikartta-ansible=
+#   hcloud server remove-label <server> tuulikartta-ansible
+#
+# Label a server only after tuulikartta-server.yml has run on it. The server
+# must be attached to the private network, because traffic uses the private IP.
+
+- hosts: localhost
+  gather_facts: false
+  vars:
+    # Name of the load balancer in Hetzner Console
+    load_balancer_name: tuulikartta-load-balancer-1
+    load_balancer_label_selector: tuulikartta-ansible
+  tasks:
+    - name: Check that the API token is set
+      ansible.builtin.assert:
+        that:
+          - hcloud_token is defined
+          - hcloud_token | string | length > 0
+        fail_msg: "Set hcloud_token in group_vars/all.yml (ansible-vault encrypt_string --prompt --name hcloud_token)"
+        quiet: true
+
+    - name: Target servers by label
+      hetzner.hcloud.load_balancer_target:
+        api_token: "{{ hcloud_token }}"
+        load_balancer: "{{ load_balancer_name }}"
+        type: label_selector
+        label_selector: "{{ load_balancer_label_selector }}"
+        use_private_ip: true
+        state: present
