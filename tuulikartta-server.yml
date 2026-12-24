@@ -4,32 +4,11 @@
   serial: 1
   roles:
     - tuulikartta_server
-
-# Shared services: run only on the main server
-- hosts: tuulikartta_main_server
-  gather_facts: true
   tasks:
     - name: Install postgres
       ansible.builtin.include_role:
         name: tuulikartta_server
         tasks_from: postgres/main.yml
-
-    # TODO: self hosted geoserver is disabled for now
-    # - name: Install geoserver
-    #   ansible.builtin.include_role:
-    #     name: tuulikartta_geoserver
-
-    # Left over from the geoserver role. Data in /opt/tuulikartta-geoserver and
-    # the postgres database are kept, so the role can be enabled again later.
-    - name: Remove disabled geoserver containers
-      community.docker.docker_container:
-        name: "{{ item }}"
-        state: absent
-      loop:
-        - geoserver
-        - geoserver-proxy
-        - radar-poller
-        - geoserver-init
 
 # Runs last on every server: remove images no container uses (docker image prune -a).
 # Stopped containers keep their images, e.g. the tuulikartta-processor cron container.

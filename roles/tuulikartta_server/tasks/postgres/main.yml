@@ -11,7 +11,7 @@
       - postgres_password is defined
       - postgres_db is defined
       - "'CHANGE_ME' not in [postgres_user, postgres_password, postgres_db]"
-    fail_msg: "Set postgres_user, postgres_password and postgres_db in group_vars/tuulikartta_main_server.yml"
+    fail_msg: "Set postgres_user, postgres_password and postgres_db in group_vars/tuulikartta_servers.yml"
 
 - name: Create tuulikartta docker network
   community.docker.docker_network:

@@ -9,9 +9,6 @@ nginx_server_names:
 # Addresses allowed to set the client IP with X-Forwarded-For (the load balancer)
 nginx_trusted_proxies: []
 
-# host:port of the GeoServer WMS/WMTS proxy. When set, /geoserver/ is routed there.
-# nginx_geoserver_upstream: "127.0.0.1:8088"
-
 # Address nginx listens on (port 80). Empty means all addresses. Set it to the
 # private network IP so that only the load balancer can reach the server.
 # The load balancer target must have "Use private IP" enabled first.

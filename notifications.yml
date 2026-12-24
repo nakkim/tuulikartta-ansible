@@ -1,5 +1,6 @@
 ---
-# Manage rows in the app's notifications table on the main server.
+# Manage rows in the app's notifications table. Every server has its own
+# database, so the same change is applied on all of them.
 #
 # Insert rows from a data file:
 #   ansible-playbook -i inventories/production/hosts.yml notifications.yml \
@@ -12,7 +13,7 @@
 # Both can be combined to replace all rows. Clearing always runs first.
 # Add -e notifications_clear_confirmed=true to skip the confirmation prompt.
 
-- hosts: tuulikartta_main_server
+- hosts: tuulikartta_servers
   gather_facts: false
   vars:
     notifications: []
@@ -37,10 +38,12 @@
       loop_control:
         label: "{{ item.text_en | default('(missing text_en)') }}"
 
+    # Asked once. run_once registers the answer for every host.
     - name: Confirm removal of all notifications
       ansible.builtin.pause:
-        prompt: "This deletes ALL rows from the notifications table on {{ inventory_hostname }}. Type 'yes' to continue"
+        prompt: "This deletes ALL rows from the notifications table on {{ ansible_play_hosts | join(', ') }}. Type 'yes' to continue"
       register: clear_confirmation
+      run_once: true
       when:
         - notifications_clear | bool
         - not notifications_clear_confirmed | bool

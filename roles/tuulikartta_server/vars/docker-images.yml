@@ -11,8 +11,9 @@ tuulikartta_server:
   image: "ghcr.io/nakkim/tuulikartta.info"
   tag: "1.0.25"
 
-# PostGIS build of postgres 16: same data format as postgres:16-alpine,
-# plus the PostGIS extension needed by tuulikartta-geoserver
+# PostGIS build of postgres 16: same data format as postgres:16-alpine.
+# The app does not need PostGIS, but an existing data volume may hold a
+# database that has the extension enabled.
 postgres:
   image: "docker.io/postgis/postgis"
   tag: "16-3.5-alpine"

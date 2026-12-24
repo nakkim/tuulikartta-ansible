@@ -28,8 +28,8 @@
     state: started
     pull: true
     restart_policy: always
-    # database_url is defined only for hosts that can reach postgres (see group_vars)
-    env: "{{ {'DATABASE_URL': database_url} if database_url is defined else {} }}"
+    env:
+      DATABASE_URL: "{{ database_url }}"
     networks:
       - name: tuulikartta
     ports:
