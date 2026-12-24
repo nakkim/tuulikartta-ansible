@@ -4,12 +4,12 @@
 #   docker buildx imagetools inspect docker.io/nakkim/tuulikartta-processor:<tag>
 tuulikartta_processor:
   image: "docker.io/nakkim/tuulikartta-processor"
-  tag: "v1.0.1"
-  digest: "sha256:2e03e13cc77b375876bf40406edc8a43dac20a97f4b8e7927539c148c92a2047"
+  tag: "v1.0.4"
+  digest: "sha256:38ff435d30a1f4ce66721a29e6a98c3d15719bf34a3975bb50c02df0de9a9621"
 
 tuulikartta_server:
   image: "ghcr.io/nakkim/tuulikartta.info"
-  tag: "1.0.20"
+  tag: "1.0.25"
 
 # PostGIS build of postgres 16: same data format as postgres:16-alpine,
 # plus the PostGIS extension needed by tuulikartta-geoserver
