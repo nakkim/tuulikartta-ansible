@@ -13,6 +13,8 @@ An Ansible role for deploying and managing the Tuulikartta weather observation a
 
 ```bash
 ansible-galaxy collection install community.docker
+# Only for dns.yml. Version 5.4.0 or newer; current versions need ansible-core 2.19 and Python 3.11 or newer
+ansible-galaxy collection install hetzner.hcloud
 ```
 
 ## Architecture
@@ -129,6 +131,25 @@ ansible-playbook \
 
 To remove all rows, add `-e notifications_clear=true`. The playbook asks for confirmation; add `-e notifications_clear_confirmed=true` to skip it. Combined with a data file, clearing runs first, so the file replaces all rows.
 
+## DNS Records
+
+`dns.yml` sets the A and AAAA records of `tuulikartta.info` and `www.tuulikartta.info` in Hetzner DNS (Hetzner Console). They point at the load balancer. The playbook runs on the control machine and calls the Hetzner Cloud API, so it needs no inventory or SSH key.
+
+Create a read/write API token in the Hetzner Console project that owns the zone, and store it vault-encrypted as `hcloud_token` in `group_vars/all.yml`:
+
+```bash
+ansible-vault encrypt_string --prompt --name hcloud_token
+```
+
+The token also gives access to the servers and the load balancer of that project. Then run a dry-run first:
+
+```bash
+ansible-playbook --ask-vault-pass --check dns.yml
+ansible-playbook --ask-vault-pass dns.yml
+```
+
+The records and addresses are in the `vars` of `dns.yml`. Each record set (name + type) is replaced as a whole. Record sets not listed there (NS, SOA) are not touched.
+
 ## Files Structure
 
 ```
@@ -136,6 +157,7 @@ To remove all rows, add `-e notifications_clear=true`. The playbook asks for con
 ├── ansible.cfg
 ├── tuulikartta-server.yml              # playbook: role and postgres on all servers
 ├── notifications.yml                   # playbook: insert or remove notification rows
+├── dns.yml                             # playbook: DNS records in Hetzner DNS
 ├── notification-data/
 │   └── data.yml                     # example notification rows
 ├── group_vars/

@@ -1,0 +1,51 @@
+---
+# Manage the DNS records of tuulikartta.info in Hetzner DNS (Hetzner Console).
+# Runs on the control machine and calls the Hetzner Cloud API. No server is touched.
+#
+# Needs the hetzner.hcloud collection (5.4.0 or newer) and hcloud_token: a
+# read/write API token of the Hetzner Console project that owns the zone.
+# Store it vault-encrypted in group_vars/all.yml:
+#   ansible-vault encrypt_string --prompt --name hcloud_token
+#
+# Show what would change, then apply:
+#   ansible-playbook dns.yml --ask-vault-pass --check
+#   ansible-playbook dns.yml --ask-vault-pass
+#
+# Each record set (name + type) is replaced as a whole. Record sets not listed
+# here (NS, SOA, ...) are not touched.
+
+- hosts: localhost
+  gather_facts: false
+  vars:
+    dns_zone: tuulikartta.info
+    dns_ttl: 300
+    # Public addresses of the Hetzner load balancer
+    dns_load_balancer_ipv4: 77.42.9.35
+    dns_load_balancer_ipv6: "2a01:4f9:c01d:1b9c::1"
+    dns_records:
+      - { name: "@", type: A, value: "{{ dns_load_balancer_ipv4 }}" }
+      - { name: www, type: A, value: "{{ dns_load_balancer_ipv4 }}" }
+      - { name: "@", type: AAAA, value: "{{ dns_load_balancer_ipv6 }}" }
+      - { name: www, type: AAAA, value: "{{ dns_load_balancer_ipv6 }}" }
+  tasks:
+    - name: Check that the API token is set
+      ansible.builtin.assert:
+        that:
+          - hcloud_token is defined
+          - hcloud_token | string | length > 0
+        fail_msg: "Set hcloud_token in group_vars/all.yml (ansible-vault encrypt_string --prompt --name hcloud_token)"
+        quiet: true
+
+    - name: Set DNS records
+      hetzner.hcloud.zone_rrset:
+        api_token: "{{ hcloud_token }}"
+        zone: "{{ dns_zone }}"
+        name: "{{ item.name }}"
+        type: "{{ item.type }}"
+        ttl: "{{ dns_ttl }}"
+        records:
+          - value: "{{ item.value }}"
+        state: present
+      loop: "{{ dns_records }}"
+      loop_control:
+        label: "{{ item.type }} {{ item.name }} -> {{ item.value }}"
