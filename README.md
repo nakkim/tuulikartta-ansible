@@ -1,6 +1,6 @@
 # Tuulikartta Server
 
-An Ansible role for deploying and managing the Tuulikartta weather observation application server. It provisions a CentOS 10 host with Docker, deploys the application container, installs Nginx as an HTTPS reverse proxy, obtains a Let's Encrypt TLS certificate via Certbot, and sets up automated wind-data processing via cron.
+An Ansible role for deploying and managing the Tuulikartta weather observation application server. It provisions a CentOS 10 host with Docker, deploys the application container, installs Nginx as a reverse proxy behind the Hetzner load balancer (which terminates TLS), and sets up automated wind-data processing via cron.
 
 ## Requirements
 
@@ -8,7 +8,6 @@ An Ansible role for deploying and managing the Tuulikartta weather observation a
 - Target system: CentOS 10 (or compatible RHEL-based distro with `dnf`)
 - Python 3 on the target host
 - SSH access as `root` (or a user with `become` privileges)
-- The domain name(s) in `roles/tuulikartta_server/vars/certbot.yml` must resolve to the server's public IP **before** running the play (required for Let's Encrypt certificate issuance)
 - Ansible collections:
 
 ```bash
@@ -22,8 +21,12 @@ ansible-galaxy collection install hetzner.hcloud
 ```
 Internet
   │
-  ├── :80  ──► Nginx (host)  ──► redirect to HTTPS
-  └── :443 ──► Nginx (host)  ──► TLS termination
+  ├── :80  ──► Hetzner load balancer  ──► redirect to HTTPS
+  └── :443 ──► Hetzner load balancer  ──► TLS termination
+                                   │
+                         private network, HTTP :80
+                                   │
+                              Nginx (host)
                                    │
                               proxy_pass http://127.0.0.1:8080
                                    │
@@ -31,35 +34,22 @@ Internet
                          (binds 127.0.0.1:8080, serves /var/www/html/data)
 ```
 
-- **Nginx** runs on the host, owns ports 80 and 443, terminates TLS, and reverse-proxies to the app container.
+- **Hetzner load balancer** owns the public ports 80 and 443, terminates TLS, and redirects HTTP to HTTPS. The TLS certificate is managed in Hetzner, not on the servers.
+- **Nginx** runs on each host, listens on port 80 of the private network, and reverse-proxies to the app container.
 - **tuulikartta-server** Docker container serves the wind-data web application on `127.0.0.1:8080`.
 - **tuulikartta-processor** Docker container runs every minute via cron (as the `runner` user), fetches and processes weather observation data, and writes results to `/data/processed`.
-- **Certbot** (`python3-certbot-nginx` plugin) obtains and auto-renews a Let's Encrypt certificate. Renewal runs via cron at `03:21` daily.
 
 ## What This Role Does
 
 1. **User & group management** — creates the `runner` user (UID 4200 / GID 3600) used for cron jobs
 2. **Directory setup** — creates `/data/processed` for processed wind data
 3. **Docker installation** — installs Docker CE, the Compose plugin, and the Python Docker SDK
-4. **Container deployment** — pulls and starts `tuulikartta-server` (bound to `127.0.0.1:8080`) with `/data/processed` and `/etc/letsencrypt` mounted
+4. **Container deployment** — pulls and starts `tuulikartta-server` (bound to `127.0.0.1:8080`) with `/data/processed` mounted
 5. **Cron job** — runs `tuulikartta-processor` every minute as `runner`
 6. **System hardening** — disables and removes unnecessary services (`rpcbind`, `nfs-server`)
-7. **Nginx + TLS** — installs Nginx, deploys the reverse-proxy vhost, obtains a Let's Encrypt cert via `certbot --nginx`, and installs a daily renewal cron job
+7. **Nginx** — installs Nginx and deploys the reverse-proxy vhost that receives HTTP from the load balancer
 
 ## Role Variables
-
-### `roles/tuulikartta_server/vars/certbot.yml` — domain and TLS settings
-
-| Variable               | Default                                   | Description                                              |
-| ---------------------- | ----------------------------------------- | -------------------------------------------------------- |
-| `domain_name`          | `test-nakkim.dy.fi`                       | Primary domain for the certificate and Nginx vhost       |
-| `domain_aliases`       | `[www.test-nakkim.dy.fi]`                 | Additional SANs added to the certificate                 |
-| `all_domains`          | derived                                   | Combined list of `domain_name` + `domain_aliases`        |
-| `certbot_email`        | `you@example.com`                         | Email address for Let's Encrypt account / expiry notices |
-| `letsencrypt_dir`      | `/etc/letsencrypt`                        | Let's Encrypt base directory                             |
-| `letsencrypt_live_dir` | `/etc/letsencrypt/live/{{ domain_name }}` | Path to the live certificate files                       |
-| `renew_cron_minute`    | `21`                                      | Minute field for the renewal cron job                    |
-| `renew_cron_hour`      | `3`                                       | Hour field for the renewal cron job                      |
 
 ### `roles/tuulikartta_server/vars/docker-images.yml` — container image versions
 
@@ -76,10 +66,9 @@ Internet
 
 ## Pre-flight Checklist
 
-1. Point your domain's A record to the server IP.
-2. Edit `roles/tuulikartta_server/vars/certbot.yml` — set `domain_name`, `domain_aliases`, and `certbot_email`.
-3. Edit `roles/tuulikartta_server/vars/docker-images.yml` — pin the image tags you want to deploy.
-4. Edit `inventories/production/hosts.yml` — add your server's IP or hostname.
+1. Point the domain's A and AAAA records to the load balancer (see [DNS Records](#dns-records)).
+2. Edit `roles/tuulikartta_server/vars/docker-images.yml` — pin the image tags you want to deploy.
+3. Edit `inventories/production/hosts.yml` — add your server's IP or hostname.
 
 ## Inventory Setup
 
@@ -196,8 +185,6 @@ To take a server out, remove the label: `hcloud server remove-label <server> tuu
         │   └── main.yml
         ├── tasks/
         │   ├── main.yml                # top-level task orchestration
-        │   ├── certbot/
-        │   │   └── main.yml            # nginx install, cert issuance, renewal cron (deprecated)
         │   ├── cron/
         │   │   └── main.yml            # tuulikartta-processor cron job
         │   ├── directories/
@@ -218,13 +205,11 @@ To take a server out, remove the label: `hcloud server remove-label <server> tuu
         │       ├── add-required-groups.yml
         │       └── add-users.yml
         ├── templates/
-        │   ├── nginx-tuulikartta-http.conf.j2
-        │   └── nginx-tuulikartta.conf.j2   # Nginx HTTP→HTTPS redirect + reverse proxy vhost
+        │   └── nginx-tuulikartta-lb.conf.j2 # Nginx reverse proxy vhost behind the load balancer
         ├── tests/
         │   ├── inventory
         │   └── test.yml
         └── vars/
-            ├── certbot.yml             # domain, TLS, and renewal settings
             ├── docker-images.yml       # image names and tags
             ├── docker-packages.yml     # Docker CE package list
             ├── groups.yml              # system groups

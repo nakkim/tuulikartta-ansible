@@ -36,6 +36,3 @@
 
 - name: Reboot reminder
   include_tasks: reboot/main.yml
-## TODO remove as deprecated - SSL is now handled by Hetzner
-# - name: Install certbot
-#   include_tasks: certbot/main.yml

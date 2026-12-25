@@ -13,7 +13,6 @@
   ansible.builtin.command: sysctl -p /etc/sysctl.d/90-nginx-nonlocal-bind.conf
   when: nonlocal_bind.changed
 
-# Replaces the old certbot bootstrap config in the same file
 - name: Deploy and validate nginx site config
   block:
     - name: Deploy nginx site config

@@ -4,11 +4,6 @@
     file: docker-images.yml
     name: docker_images
 
-## TODO remove as deprecated - SSL is now handled by Hetzner
-# - name: Include certbot variables
-#   include_vars:
-#     file: certbot.yml
-
 # Pulled by digest, the tag is ignored by docker but kept for readability
 - name: Pull tuulikartta-processor docker image
   ansible.builtin.command: >-
@@ -36,6 +31,5 @@
       - "127.0.0.1:8080:80"
     volumes:
       - /data/processed:/var/www/html/data
-      - /etc/letsencrypt:/etc/letsencrypt:ro
     detach: true
   no_log: "{{ hide_secrets | default(true) }}"

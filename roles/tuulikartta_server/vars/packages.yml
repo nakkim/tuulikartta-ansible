@@ -2,5 +2,3 @@ packages:
   - { name: nginx }
   # dnf needs-restarting, used by the reboot reminder
   - { name: dnf-plugins-core }
-  - { name: certbot }
-  - { name: python3-certbot-nginx }
